@@ -32,6 +32,15 @@ export default function LocalGenerationStudio({ onGenerationStart, onGenerationE
   const [downloading, setDownloading] = useState("");
   const [progress, setProgress] = useState(null);
   const [result, setResult] = useState(null);
+  const [history, setHistory] = useState(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const saved = JSON.parse(window.localStorage.getItem("ai-studio-local-media-v1") || "[]");
+      return Array.isArray(saved) ? saved.slice(0, 30) : [];
+    } catch {
+      return [];
+    }
+  });
   const [error, setError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
 
@@ -77,6 +86,14 @@ export default function LocalGenerationStudio({ onGenerationStart, onGenerationE
       if (imageUrl && imageUrl.startsWith("blob:")) URL.revokeObjectURL(imageUrl);
     };
   }, [imageUrl]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem("ai-studio-local-media-v1", JSON.stringify(history.slice(0, 30)));
+    } catch {
+      // Local history is best-effort when browser storage is unavailable or full.
+    }
+  }, [history]);
 
   const selected = useMemo(
     () => models.find((item) => modelId(item) === selectedModel) || null,
@@ -152,6 +169,7 @@ export default function LocalGenerationStudio({ onGenerationStart, onGenerationE
       if (!asset?.url) throw new Error("O motor terminou sem retornar um arquivo de mídia.");
       const completed = { ...asset, prompt: prompt.trim(), model: selectedModel, createdAt: new Date().toISOString() };
       setResult(completed);
+      setHistory((previous) => [completed, ...previous.filter((item) => item.url !== completed.url)].slice(0, 30));
       onGenerationComplete?.({ url: asset.url, model: selectedModel, prompt: prompt.trim(), type: task.kind });
     } catch (err) {
       const message = err?.message || "Falha na geração local.";
@@ -316,6 +334,31 @@ export default function LocalGenerationStudio({ onGenerationStart, onGenerationE
                 <a href={result.url} target="_blank" rel="noreferrer" className="mt-3 inline-flex text-xs font-bold text-cyan-300 hover:text-cyan-200">Abrir arquivo gerado</a>
               </section>
             )}
+            <section className="rounded-2xl border border-white/10 bg-white/[0.025] p-4">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-sm font-bold">Biblioteca local</h2>
+                <span className="text-[10px] text-white/35">{history.length}/30 itens</span>
+              </div>
+              <p className="mt-1 text-xs text-white/40">Histórico salvo neste computador e neste perfil do aplicativo.</p>
+              <div className="mt-3 space-y-2">
+                {history.length === 0 && <p className="text-xs text-white/35">Suas gerações aparecerão aqui.</p>}
+                {history.map((item, index) => (
+                  <div key={item.url + index} className="flex items-center gap-3 rounded-lg border border-white/[0.07] bg-black/20 p-2">
+                    {item.type === "video" ? (
+                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded bg-white/5 text-[10px] text-white/50">VIDEO</div>
+                    ) : (
+                      <img src={item.url} alt="" className="h-12 w-12 shrink-0 rounded object-cover" />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-semibold">{item.prompt || modelLabel({ id: item.model })}</p>
+                      <p className="mt-1 truncate text-[10px] text-white/35">{item.model}</p>
+                    </div>
+                    <a href={item.url} target="_blank" rel="noreferrer" className="shrink-0 text-[10px] font-bold text-cyan-300">Abrir</a>
+                  </div>
+                ))}
+              </div>
+              {history.length > 0 && <button type="button" onClick={() => { if (window.confirm("Limpar o histórico local deste aplicativo?")) setHistory([]); }} className="mt-3 text-[10px] font-semibold text-white/40 hover:text-red-300">Limpar histórico local</button>}
+            </section>
           </aside>
         </div>
       </div>
