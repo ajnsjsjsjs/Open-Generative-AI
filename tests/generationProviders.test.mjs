@@ -6,6 +6,7 @@ import {
   registerGenerationProvider,
   normalizeAssets,
 } from '../packages/studio/src/generationProviders.js';
+import { createElectronLocalProvider, registerElectronLocalProvider } from '../packages/studio/src/electronLocalProvider.js';
 
 test('the existing MuAPI adapter is registered by default', () => {
   const providers = getGenerationProviders();
@@ -88,4 +89,51 @@ test('normalizes video task outputs and video URL extensions', () => {
     normalizeAssets({ outputs: ['https://cdn.example/clip.mp4?token=abc'] }, 'text_to_image'),
     [{ url: 'https://cdn.example/clip.mp4?token=abc', type: 'video' }],
   );
+});
+
+test('Electron local provider routes text-to-image to sd.cpp', async () => {
+  const calls = [];
+  const bridge = {
+    isElectron: true,
+    async generate(params) { calls.push(params); return { url: 'data:image/png;base64,abc', seed: 7 }; },
+    wan2gp: { async generate() { throw new Error('wrong engine'); }, async listModels() { return []; } },
+  };
+  const provider = createElectronLocalProvider(bridge);
+  const result = await provider.generate({
+    taskType: 'text_to_image',
+    params: { localModelId: 'dreamshaper-8', prompt: 'cinematic portrait', aspect_ratio: '4:3' },
+  });
+  assert.equal(calls[0].model, 'dreamshaper-8');
+  assert.equal(calls[0].prompt, 'cinematic portrait');
+  assert.equal(result.assets[0].type, 'image');
+});
+
+test('Electron local provider routes text-to-video to Wan2GP', async () => {
+  const calls = [];
+  const bridge = {
+    isElectron: true,
+    async generate() { throw new Error('wrong engine'); },
+    wan2gp: {
+      async generate(params) { calls.push(params); return { url: 'file:///local/render.mp4', seed: 12 }; },
+      async listModels() { return []; },
+    },
+  };
+  const provider = createElectronLocalProvider(bridge);
+  const result = await provider.generate({
+    taskType: 'text_to_video',
+    params: { localModelId: 'wan2gp:wan21-t2v-1.3b', prompt: 'a drone flying over a forest' },
+  });
+  assert.equal(calls[0].model, 'wan2gp:wan21-t2v-1.3b');
+  assert.equal(result.assets[0].type, 'video');
+});
+
+test('local provider registration is a no-op outside Electron', () => {
+  let called = false;
+  const unregister = registerElectronLocalProvider(() => { called = true; }, undefined);
+  assert.equal(called, false);
+  assert.equal(typeof unregister, 'function');
+});
+
+test('local provider rejects a missing Electron bridge', () => {
+  assert.throws(() => createElectronLocalProvider(null), /Electron desktop app/);
 });
