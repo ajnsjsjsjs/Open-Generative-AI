@@ -52,7 +52,8 @@ export function normalizeAssets(result, taskType) {
         : null;
     if (url && !seen.has(url)) {
       seen.add(url);
-      assets.push({ url, type: /\\.(mp4|webm|mov)(?:$|\\?)/i.test(url) ? 'video' : 'image' });
+      const extensionIsVideo = /\.(mp4|webm|mov)(?:$|\?)/i.test(url);
+      assets.push({ url, type: taskMediaType === 'video' || extensionIsVideo ? 'video' : 'image' });
     }
   }
   return assets;
