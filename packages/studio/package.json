@@ -27,7 +27,8 @@
     "./LayersStudio": "./src/components/LayersStudio.jsx",
     "./MotionControlStudio": "./src/components/MotionControlStudio.jsx",
     "./generationProviders": "./src/generationProviders.js",
-    "./electronLocalProvider": "./src/electronLocalProvider.js"
+    "./electronLocalProvider": "./src/electronLocalProvider.js",
+    "./LocalGenerationStudio": "./src/components/LocalGenerationStudio.jsx"
   },
   "files": [
     "src",
