@@ -819,8 +819,9 @@ export function ImageStudio() {
                         return;
                     }
                     filtered.forEach(m => {
+                        const readiness = getLocalReadiness(m);
                         const item = document.createElement('div');
-                        item.className = `flex items-center justify-between p-3.5 hover:bg-white/5 rounded-2xl cursor-pointer transition-all border border-transparent hover:border-white/5 ${selectedLocalModel === m.id ? 'bg-white/5 border-white/5' : ''}`;
+                        item.className = `flex items-center justify-between p-3.5 rounded-2xl transition-all border border-transparent ${readiness.ready ? 'hover:bg-white/5 cursor-pointer hover:border-white/5' : 'opacity-50 cursor-not-allowed'} ${selectedLocalModel === m.id ? 'bg-white/5 border-white/5' : ''}`;
                         item.innerHTML = `
                             <div class="flex items-center gap-3.5">
                                 <div class="w-10 h-10 ${m.featured ? 'bg-primary/10 text-primary' : 'bg-green-500/10 text-green-400'} border border-white/5 rounded-xl flex items-center justify-center font-black text-sm shadow-inner uppercase">${m.featured ? '⚡' : m.name.charAt(0)}</div>
@@ -829,13 +830,18 @@ export function ImageStudio() {
                                         <span class="text-xs font-bold text-white tracking-tight">${m.name}</span>
                                         ${m.featured ? '<span class="text-[9px] font-black px-1 py-0.5 rounded bg-primary/20 text-primary">FEATURED</span>' : ''}
                                     </div>
-                                    <span class="text-[10px] text-muted">${m.type.toUpperCase()} · ${m.family}</span>
+                                    <span class="text-[10px] text-muted">${m.type.toUpperCase()} · ${m.family || m.provider}</span>
+                                    <span class="text-[9px] ${readiness.ready ? 'text-emerald-300/70' : 'text-amber-300/80'}">${escapeHtml(readiness.ready ? (readiness.note || 'Ready') : readiness.reason)}</span>
                                 </div>
                             </div>
                             ${selectedLocalModel === m.id ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="4"><polyline points="20 6 9 17 4 12"/></svg>' : ''}
                         `;
                         item.onclick = (e) => {
                             e.stopPropagation();
+                            if (!readiness.ready) {
+                                alert(readiness.reason || 'This local model is not ready yet.');
+                                return;
+                            }
                             selectedLocalModel = m.id;
                             document.getElementById('model-btn-label').textContent = m.name;
                             applyLocalModelDefaults(m);
