@@ -199,3 +199,21 @@ The following items supersede earlier progress notes above where those notes des
 **Still not verified / not complete:** no Windows Electron installer build, no execution on the user's Windows machine, no real RTX GPU generation smoke test, and no performance/VRAM benchmark have been performed. The current media history is still localStorage rather than a durable app-managed media library. No hardware telemetry is exposed because the existing preload contract does not provide reliable GPU/VRAM readings. No additional direct cloud provider or multi-scene creative workflow is claimed. These remain follow-up work; passing CI does not prove end-to-end GPU generation.
 
 **Branch safety:** all changes remain on `ai-studio-ultimate/audit`. The `main` branch was not modified and no pull request or merge was created.
+### Packaged Electron runtime verification and local image hardening — 2026-12-18
+
+A follow-up inspection traced the actual desktop entry point: electron/main.js loads dist/index.html, which is built from src/main.js and the vanilla-JavaScript components under src/components. The React StandaloneShell under the Next.js web app is a separate frontend; it is not the UI mounted by the packaged Electron main process. This distinction is important when validating desktop features.
+
+The packaged Electron UI already had native Cloud/Local source toggles in its vanilla Image Studio and Video Studio. The desktop hardening changes in this branch now:
+
+- In the native Image Studio, refresh the real sd.cpp and Wan2GP model status before entering local mode.
+- Prevent local image-to-image from being presented as supported. When switching to local image generation, clear any cloud reference-image workflow and hide the reference-image picker; local image mode is text-to-image only for the current engines.
+- Show local model readiness in the image model picker and prevent selecting models that are unavailable, not downloaded, or missing required Z-Image auxiliary files.
+- Re-check model readiness immediately before local generation so stale UI state cannot bypass the download/configuration check.
+- In the native Video Studio, fail closed when Wan2GP model status cannot be read; do not attempt generation using an unverified model.
+- Preserve existing progress and cancellation controls in the native desktop studios.
+
+**Latest automated verification:** GitHub Actions run [#50198210737](https://github.com/ajnsjsjsjs/Open-Generative-AI/actions/runs/50198210737) completed successfully on commit `9661b4042ccd5a33a1443517167063e3e6e7c539`. The job completed dependency installation, all 124 Node tests, the Studio package build, and the Electron Vite renderer build.
+
+**Still not verified:** Windows installer packaging, execution on the user's Windows desktop, real inference through the user's RTX 5060 Ti, and real-world memory/VRAM/performance behavior. CI validates source tests and renderer compilation, not actual GPU generation. Hardware telemetry is still not implemented; the app does not invent VRAM estimates. Durable app-managed media library, additional cloud providers, and multi-scene creative workflows also remain outstanding.
+
+**Frontend clarification:** the Local Generation Hub and React Cloud/Local controls under packages/studio are part of the separate React/Next frontend. The packaged Electron desktop currently mounts the native src/components studios described above. Do not assume the React hub is the desktop entry point.
