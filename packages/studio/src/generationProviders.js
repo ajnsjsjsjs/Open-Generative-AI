@@ -13,6 +13,7 @@ import {
   generateI2V,
   processV2V,
 } from './muapi.js';
+import { registerElectronLocalProvider } from './electronLocalProvider.js';
 
 const TASK_METHODS = Object.freeze({
   text_to_image: 'generateImage',
@@ -149,3 +150,5 @@ export async function generateWithProvider({
 // Register the existing implementation as the default provider. Other
 // providers can be registered without changing the studio components' contract.
 registerGenerationProvider(createMuApiProvider());
+// The adapter registers itself only inside Electron; browser/SSR builds remain cloud-only.
+registerElectronLocalProvider(registerGenerationProvider);
