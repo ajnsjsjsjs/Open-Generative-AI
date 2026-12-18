@@ -69,7 +69,7 @@ export default function LocalGenerationStudio({ onGenerationStart, onGenerationE
 
   useEffect(() => {
     void refreshModels(task);
-  }, [taskId, isElectron]); // refresh only when the selected task/runtime changes
+  }, [taskId, isElectron, refreshModels]); // refresh only when the selected task/runtime changes
 
   useEffect(() => {
     setImagePreview(imageUrl || "");
