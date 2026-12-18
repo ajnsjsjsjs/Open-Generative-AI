@@ -155,3 +155,19 @@ The first provider-abstraction slice has now been implemented on the audit branc
 **Not complete / not production-ready:** the existing Image Studio and Video Studio still call MuAPI directly and do not yet expose a Local/Cloud selector, local model picker/download manager, or a cancel button wired to the new cancellation API. Therefore the new local adapter is registered in Electron but cannot yet be selected through the existing Studio screens. The web app remains cloud-based. The user-facing desktop flow, real GPU inference, model download state, Windows packaging, and end-to-end image/video results still require integration and validation.
 
 **Verification status:** source files and commits were retrieved from the target branch for inspection. No repository checkout or executable build/test environment was available in this session, and no CI workflow run exists for this branch. Unit tests are present but unexecuted. Do not describe the project as finished or claim local generation has been proven until those checks pass.
+
+
+### Local Generation Hub UI integration
+
+- Added `packages/studio/src/components/LocalGenerationStudio.jsx` as a dedicated desktop local-generation screen.
+- Added a new **Local Generation Hub** navigation entry to the standalone application shell, grouped under Images.
+- The screen detects the existing Electron preload bridge and lists models from the actual sd.cpp or Wan2GP bridge rather than inventing a model list at runtime.
+- Added local text-to-image (sd.cpp), text-to-video (Wan2GP), and image-to-video (Wan2GP) workflows through the registered `electron-local` provider.
+- Added prompt and negative-prompt inputs, aspect-ratio selection, steps and seed controls, start-image upload for image-to-video, progress display, cancellation, result preview, and direct file opening.
+- Added sd.cpp model download actions through the existing `window.localAI.downloadModel` IPC method. Wan2GP models remain dependent on the user's existing Wan2GP installation/configuration; this panel does not silently install Python environments or large model weights.
+- Filtered the Wan2GP catalog by task type so image-to-video only presents video models marked as requiring a start image, and text-to-video excludes those models.
+- Exported the new component from the Studio package root and package subpath.
+
+**Current scope and limitations:** this is a first usable local-generation UI slice, not the full product completion. Cloud/local switching has not yet been embedded inside the existing cloud Image Studio and Video Studio screens; instead, local generation is exposed as a separate desktop navigation area. The current local image workflow targets sd.cpp. Wan2GP image-only workflows are not yet exposed in this panel. A persistent cross-device media library, model download queue/progress UI, hardware telemetry/preflight resource estimates, additional direct cloud-provider adapters, and creative multi-scene workflows remain future work.
+
+**Verification:** source changes were committed to `ai-studio-ultimate/audit`. No local checkout, npm test run, Studio build, Electron build, Windows packaging, or GPU generation test was available during this session. Treat runtime behavior as unverified until those commands are run on a checked-out copy and tested in the Electron desktop app.
