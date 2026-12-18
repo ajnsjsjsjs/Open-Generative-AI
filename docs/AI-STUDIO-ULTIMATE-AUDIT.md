@@ -131,3 +131,15 @@ The first provider-abstraction slice has now been implemented on the audit branc
 - Expanded output extraction to include `output_data` forms and added regression coverage for extensionless video outputs and `.mp4` URLs with query parameters.
 - GitHub Actions currently reports no workflow runs for this branch, so there is no remote CI result to claim. Tests remain authored but unexecuted in a checked-out runtime.
 - Inspection confirmed that Electron exposes `window.localAI` through the preload bridge, while Wan2GP generation is accessed through `window.localAI.wan2gp`. The existing React Studio components do not yet call these bridges; local generation must be integrated deliberately rather than pretending it is already available in the web UI.
+
+
+### Local provider adapter slice
+
+- Added `packages/studio/src/electronLocalProvider.js`, a renderer-safe adapter that consumes only the narrow `window.localAI` preload bridge; it does not import Electron or Node modules.
+- Registered the adapter automatically only when the Electron bridge identifies itself. Browser and SSR environments remain on the cloud provider path.
+- Routed local text-to-image requests to the existing sd.cpp IPC handler and local text-to-video/image-to-video requests to the existing Wan2GP IPC handler.
+- Added local model listing methods to the adapter and explicit validation for missing bridge, missing model selection, and missing image-to-video input.
+- Image-to-video input is fetched in the renderer and transferred to Wan2GP through the existing upload IPC rather than exposing filesystem access to the web bundle.
+- Exported the adapter from the Studio package and added unit coverage using mocked preload bridges for sd.cpp, Wan2GP, non-Electron registration, and missing bridge behavior.
+
+**Scope limitation:** the adapter is now available in the Electron provider registry, but the visible Studio model picker and generation controls have not yet been extended to select local models. Existing cloud Studio controls continue using MuAPI until that UI work is completed. The adapter tests have not been executed in a local checkout; GitHub Actions has no configured workflow run for this branch. No claim of end-to-end local generation is made yet.
