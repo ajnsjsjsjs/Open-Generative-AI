@@ -53,7 +53,10 @@ export default function LocalGenerationStudio({ onGenerationStart, onGenerationE
       const listed = isImage
         ? await bridge.listModels()
         : await bridge.wan2gp.listModels();
-      const safeList = Array.isArray(listed) ? listed : [];
+      const rawList = Array.isArray(listed) ? listed : [];
+      const safeList = isImage
+        ? rawList
+        : rawList.filter((item) => item?.type === "video" && (currentTask.id !== "i2v" || item?.needsImage === true) && (currentTask.id !== "video" || item?.needsImage !== true));
       setModels(safeList);
       setAvailable(true);
       setSelectedModel((previous) => safeList.some((item) => modelId(item) === previous)
@@ -72,12 +75,10 @@ export default function LocalGenerationStudio({ onGenerationStart, onGenerationE
   }, [taskId, isElectron]); // refresh only when the selected task/runtime changes
 
   useEffect(() => {
-    if (!imageUrl) {
-      setImagePreview("");
-      return undefined;
-    }
-    setImagePreview(imageUrl);
-    return undefined;
+    setImagePreview(imageUrl || "");
+    return () => {
+      if (imageUrl && imageUrl.startsWith("blob:")) URL.revokeObjectURL(imageUrl);
+    };
   }, [imageUrl]);
 
   const selected = useMemo(
