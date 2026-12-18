@@ -1,6 +1,7 @@
 "use client";
 
 export { default as ImageStudio } from './components/ImageStudio';
+export { default as LocalGenerationStudio } from './components/LocalGenerationStudio';
 export { default as VideoStudio } from './components/VideoStudio';
 export { default as ClippingStudio } from './components/ClippingStudio';
 export { default as VibeMotionStudio } from './components/VibeMotionStudio';
