@@ -107,6 +107,15 @@ export function registerGenerationProvider(provider, { replace = false } = {}) {
   };
 }
 
+export async function cancelGeneration(providerId = 'electron-local') {
+  const provider = providers.get(providerId);
+  if (!provider) throw new Error(`Generation provider is not registered: ${providerId}`);
+  if (typeof provider.cancel !== 'function') {
+    throw new Error(`Provider "${providerId}" does not support cancellation.`);
+  }
+  return provider.cancel();
+}
+
 export function getGenerationProviders() {
   return [...providers.values()].map(({ id, name, capabilities = [] }) => ({
     id,
