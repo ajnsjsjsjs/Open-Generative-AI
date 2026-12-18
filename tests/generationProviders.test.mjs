@@ -175,3 +175,41 @@ test('local provider forwards progress and routes cancellation to the active eng
   await provider.cancel();
   assert.equal(cancelled, false);
 });
+
+
+test('Electron local provider transfers an image and routes image-to-video to Wan2GP', async () => {
+  const originalFetch = globalThis.fetch;
+  const uploads = [];
+  const calls = [];
+  globalThis.fetch = async () => new Response(new Blob([new Uint8Array([137, 80, 78, 71])], { type: 'image/png' }));
+  try {
+    const bridge = {
+      isElectron: true,
+      onProgress() { return () => {}; },
+      async cancelGeneration() { return { ok: true }; },
+      async generate() { throw new Error('wrong engine'); },
+      wan2gp: {
+        async cancelGeneration() { return { ok: true }; },
+        async listModels() { return []; },
+        async uploadFile(payload) { uploads.push(payload); return { path: '/tmp/studio-input.png' }; },
+        async generate(params) { calls.push(params); return { url: 'file:///local/i2v.mp4' }; },
+      },
+    };
+    const provider = createElectronLocalProvider(bridge);
+    const result = await provider.generate({
+      taskType: 'image_to_video',
+      params: {
+        localModelId: 'wan2gp:wan22-i2v',
+        prompt: 'A cinematic camera move',
+        image_url: 'blob:local-start-frame',
+      },
+    });
+    assert.equal(uploads.length, 1);
+    assert.equal(uploads[0].type, 'image/png');
+    assert.ok(uploads[0].bytes instanceof Uint8Array);
+    assert.equal(calls[0].image, '/tmp/studio-input.png');
+    assert.equal(result.assets[0].type, 'video');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
