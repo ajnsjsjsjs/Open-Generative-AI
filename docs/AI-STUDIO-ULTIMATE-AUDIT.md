@@ -109,3 +109,17 @@ The repository describes Wan 2.1 1.3B as the lightest option at roughly 8 GB VRA
 ## Immediate next engineering task
 
 Implement the provider-neutral generation service in a new module while keeping the current MuAPI path as the default adapter. Do not replace the existing generation components until the adapter contract passes unit tests for image generation, video generation, polling, failures, cancellation, and normalized outputs.
+
+
+## Implementation progress on `ai-studio-ultimate/audit`
+
+The first provider-abstraction slice has now been implemented on the audit branch:
+
+- Added `packages/studio/src/generationProviders.js` with a provider registry, capability checks, a normalized generation result contract, and the first MuAPI adapter.
+- Exported the module as `studio/generationProviders` from the workspace package.
+- Routed the React Image Studio's text-to-image and image-to-image submissions through the provider registry.
+- Routed the React Video Studio's text-to-video, image-to-video, and video-to-video submissions through the provider registry.
+- Kept MuAPI selected explicitly as the active provider, preserving the existing API key and request implementation.
+- Added `tests/generationProviders.test.mjs` covering default registration, invalid task/provider rejection, provider registration lifecycle, capability validation, and result normalization.
+
+**Not yet verified:** these changes have not been built or executed in a local checkout. The automated tests have been authored but not run. No second cloud provider or local inference adapter is connected yet. The current UI still uses MuAPI; the new registry is the seam that enables subsequent provider adapters without replacing the existing payload logic.
