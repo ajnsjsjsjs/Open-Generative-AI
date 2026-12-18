@@ -2523,7 +2523,7 @@ export default function VideoStudio({
         </div>
         <div className="flex rounded-xl border border-white/10 bg-white/[0.03] p-1">
           <button type="button" aria-pressed="true" className="rounded-lg bg-cyan-400 px-3 py-2 text-xs font-bold text-black">Cloud</button>
-          <button type="button" onClick={() => setGenerationMode("local")} className="rounded-lg px-3 py-2 text-xs font-semibold text-white/60 transition hover:bg-white/5">Local</button>
+          <button type="button" disabled={typeof window === "undefined" || window.localAI?.isElectron !== true} onClick={() => setGenerationMode("local")} title={typeof window !== "undefined" && window.localAI?.isElectron === true ? "Usar os motores locais deste desktop" : "A geração local requer o aplicativo desktop"} className="rounded-lg px-3 py-2 text-xs font-semibold text-white/60 transition hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-30">Local</button>
         </div>
       </div>
       {/* ── CENTRAL GALLERY AREA ── */}
