@@ -1296,8 +1296,12 @@ export function VideoStudio() {
         if (isLocal) {
             if (!localAvailability.size) await refreshLocalAvailability();
             const status = localAvailability.get(selectedModel);
-            if (status && !status.ready) {
-                showLocalError(status.unavailableReason);
+            if (!status) {
+                showLocalError('Could not verify this Wan2GP model. Check the local engine configuration and refresh the model list.');
+                return;
+            }
+            if (!status.ready) {
+                showLocalError(status.unavailableReason || 'This Wan2GP model is not available in the current configuration.');
                 return;
             }
         } else {
