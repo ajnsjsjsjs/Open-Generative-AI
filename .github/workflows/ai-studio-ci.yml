@@ -35,3 +35,5 @@ jobs:
         run: npm test
       - name: Build Studio package
         run: npm run build:studio
+      - name: Build Electron renderer
+        run: npm run vite:build
