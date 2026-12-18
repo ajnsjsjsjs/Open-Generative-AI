@@ -48,6 +48,7 @@ export function ImageStudio() {
     let useLocalModel = false;
     let selectedLocalModel = LOCAL_IMAGE_MODELS[0]?.id || null;
     let localGenProgress = 0; // 0–1
+    let localAvailability = new Map();
 
     // Advanced parameters state
     let negativePrompt = '';
@@ -72,6 +73,32 @@ export function ImageStudio() {
     const getCurrentAspectRatios = (id) => imageMode ? getAspectRatiosForI2IModel(id) : getAspectRatiosForModel(id);
     const getCurrentResolutions = (id) => imageMode ? getResolutionsForI2IModel(id) : getResolutionsForModel(id);
     const getCurrentQualityField = (id) => imageMode ? getQualityFieldForI2IModel(id) : getQualityFieldForModel(id);
+
+    const refreshLocalAvailability = async () => {
+        const models = await localAI.listModels();
+        localAvailability = new Map(models.map(model => [model.id, model]));
+        return localAvailability;
+    };
+    const getLocalReadiness = (model) => {
+        const status = localAvailability.get(model?.id);
+        if (!status) return { ready: false, reason: 'Could not read this model status. Refresh local models and try again.' };
+        if (model.provider === 'wan2gp') {
+            return {
+                ready: status.ready === true,
+                reason: status.unavailableReason || 'Wan2GP model is not available in the current configuration.',
+                note: status.availabilityNote || '',
+            };
+        }
+        const missingAuxiliary = status.requiresAuxiliary &&
+            ['llm', 'vae'].some(key => status.auxiliaryStatus?.[key] !== 'downloaded');
+        return {
+            ready: status.state === 'downloaded' && !missingAuxiliary,
+            reason: missingAuxiliary
+                ? 'Download the required text encoder and VAE in Settings → Local Models.'
+                : 'Download this model in Settings → Local Models before generating.',
+            note: status.state === 'partial' ? 'A partial download can be resumed in Settings → Local Models.' : '',
+        };
+    };
 
     // ==========================================
     // 1. HERO SECTION
@@ -219,11 +246,36 @@ export function ImageStudio() {
             }
         };
         updateLocalToggleStyle();
-        localToggleBtn.onclick = (e) => {
+        localToggleBtn.onclick = async (e) => {
             e.stopPropagation();
-            useLocalModel = !useLocalModel;
+            const nextLocalMode = !useLocalModel;
+            if (nextLocalMode) {
+                try {
+                    await refreshLocalAvailability();
+                } catch (err) {
+                    alert('Could not check local models: ' + err.message);
+                    return;
+                }
+                // Local image engines currently support text-to-image only.
+                if (imageMode || uploadedImageUrls.length) {
+                    picker.reset();
+                    uploadedImageUrls = [];
+                    imageMode = false;
+                    selectedModel = t2iModels[0].id;
+                    selectedModelName = t2iModels[0].name;
+                    selectedAr = getAspectRatiosForModel(selectedModel)[0];
+                    document.getElementById('ar-btn-label').textContent = selectedAr;
+                    const resolutions = getResolutionsForModel(selectedModel);
+                    qualityBtn.style.display = resolutions.length > 0 ? 'flex' : 'none';
+                    if (resolutions.length > 0) document.getElementById('quality-btn-label').textContent = resolutions[0];
+                    picker.setMaxImages(1);
+                    textarea.placeholder = t('image.placeholder');
+                }
+            }
+            useLocalModel = nextLocalMode;
             updateLocalToggleStyle();
-            // Reflect active model in the button label
+            picker.trigger.classList.toggle('hidden', useLocalModel);
+            picker.panel.classList.toggle('hidden', useLocalModel);
             if (useLocalModel) {
                 const lm = getLocalModelById(selectedLocalModel);
                 if (lm) document.getElementById('model-btn-label').textContent = lm.name;
@@ -1193,8 +1245,23 @@ export function ImageStudio() {
 
         // ── Local inference path ──────────────────────────────────────────────
         if (useLocalModel) {
+            if (imageMode || uploadedImageUrls.length) {
+                alert('Local image generation currently supports text-to-image only. Switch to Cloud for image-to-image.');
+                return;
+            }
             const lm = getLocalModelById(selectedLocalModel);
             if (!lm) { alert('No local model selected.'); return; }
+            try {
+                await refreshLocalAvailability();
+            } catch (err) {
+                alert('Could not verify local model readiness: ' + err.message);
+                return;
+            }
+            const readiness = getLocalReadiness(lm);
+            if (!readiness.ready) {
+                alert(readiness.reason || 'This local model is not ready yet.');
+                return;
+            }
 
             hero.classList.add('opacity-0', 'scale-95', '-translate-y-10', 'pointer-events-none');
             generateBtn.disabled = true;
