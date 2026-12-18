@@ -379,11 +379,11 @@ export default function LocalGenerationStudio({ onGenerationStart, onGenerationE
                         {model.unavailableReason && <p className="mt-1 text-[10px] text-red-200/80">{model.unavailableReason}</p>}
                         {downloading === id && downloadProgress && (
                           <div className="mt-2 h-1 overflow-hidden rounded bg-white/10">
-                            <div className="h-full bg-cyan-400 transition-all" style={{ width: Math.max(1, Math.min(100, downloadProgress.progress || 0)) + "%" }} />
+                            <div className="h-full bg-cyan-400 transition-all" style={{ width: Math.max(1, Math.min(100, (downloadProgress.progress || 0) * 100)) + "%" }} />
                           </div>
                         )}
                       </div>
-                      {canDownload && !installed && <button type="button" onClick={() => handleDownload(model)} disabled={!!downloading} className="shrink-0 rounded-md border border-cyan-400/30 px-2.5 py-1.5 text-[10px] font-bold text-cyan-200 disabled:opacity-40">{downloading === id ? Math.round(downloadProgress?.progress || 0) + "%" : "Baixar"}</button>}
+                      {canDownload && !installed && <button type="button" onClick={() => handleDownload(model)} disabled={!!downloading} className="shrink-0 rounded-md border border-cyan-400/30 px-2.5 py-1.5 text-[10px] font-bold text-cyan-200 disabled:opacity-40">{downloading === id ? Math.round((downloadProgress?.progress || 0) * 100) + "%" : "Baixar"}</button>}
                     </div>
                   );
                 })}
