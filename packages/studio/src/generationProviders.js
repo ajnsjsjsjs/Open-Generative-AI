@@ -30,18 +30,20 @@ function assertTaskType(taskType) {
   }
 }
 
-function normalizeAssets(result, taskType) {
+export function normalizeAssets(result, taskType) {
   const candidates = [
     ...(Array.isArray(result?.images) ? result.images : []),
     ...(Array.isArray(result?.outputs) ? result.outputs : []),
+    ...(Array.isArray(result?.output_data) ? result.output_data : []),
     result?.url,
     result?.output?.url,
     result?.video_url,
+    result?.output_data?.url,
   ];
 
   const assets = [];
   const seen = new Set();
-  const mediaType = taskType?.includes('video') ? 'video' : 'image';
+  const taskMediaType = taskType?.includes('video') ? 'video' : 'image';
   for (const candidate of candidates) {
     const url = typeof candidate === 'string'
       ? candidate
