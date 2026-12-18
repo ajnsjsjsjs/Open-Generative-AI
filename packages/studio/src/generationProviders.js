@@ -30,7 +30,7 @@ function assertTaskType(taskType) {
   }
 }
 
-function normalizeAssets(result) {
+function normalizeAssets(result, taskType) {
   const candidates = [
     ...(Array.isArray(result?.images) ? result.images : []),
     ...(Array.isArray(result?.outputs) ? result.outputs : []),
@@ -41,6 +41,7 @@ function normalizeAssets(result) {
 
   const assets = [];
   const seen = new Set();
+  const mediaType = taskType?.includes('video') ? 'video' : 'image';
   for (const candidate of candidates) {
     const url = typeof candidate === 'string'
       ? candidate
@@ -79,7 +80,7 @@ export function createMuApiProvider() {
         provider: 'muapi',
         taskType,
         requestId: result?.request_id ?? result?.id ?? null,
-        assets: normalizeAssets(result),
+        assets: normalizeAssets(result, taskType),
         raw: result,
       };
     },
@@ -137,7 +138,7 @@ export async function generateWithProvider({
     provider: result.provider || providerId,
     taskType,
     requestId: result.requestId ?? result.request_id ?? result.id ?? null,
-    assets: Array.isArray(result.assets) ? result.assets : normalizeAssets(result),
+    assets: Array.isArray(result.assets) ? result.assets : normalizeAssets(result, taskType),
     raw: result.raw ?? result,
   };
 }
