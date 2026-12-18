@@ -58,11 +58,11 @@ export default function LocalGenerationStudio({ onGenerationStart, onGenerationE
       const bridge = window.localAI;
       const isImage = currentTask.kind === "image";
       const listed = isImage
-        ? await bridge.listModels()
-        : await bridge.wan2gp.listModels();
-      const rawList = Array.isArray(listed) ? listed : [];
+        ? await Promise.all([bridge.listModels(), bridge.wan2gp.listModels()])
+        : [await bridge.wan2gp.listModels()];
+      const rawList = listed.flatMap((items) => Array.isArray(items) ? items : []);
       const safeList = isImage
-        ? rawList
+        ? rawList.filter((item) => item?.type === "image" || !item?.provider || item?.provider !== "wan2gp")
         : rawList.filter((item) => item?.type === "video" && (currentTask.id !== "i2v" || item?.needsImage === true) && (currentTask.id !== "video" || item?.needsImage !== true));
       setModels(safeList);
       setSelectedModel((previous) => safeList.some((item) => modelId(item) === previous)
@@ -290,7 +290,7 @@ export default function LocalGenerationStudio({ onGenerationStart, onGenerationE
             {error && <div className="rounded-lg border border-red-400/20 bg-red-400/5 p-3 text-sm text-red-200" role="alert">{error}</div>}
 
             <div className="flex flex-wrap gap-3">
-              <button type="button" onClick={handleGenerate} disabled={!isElectron || busy || refreshing || !models.length} className="rounded-xl bg-cyan-400 px-5 py-3 text-sm font-bold text-black transition hover:bg-cyan-300 disabled:cursor-not-allowed disabled:opacity-40">
+              <button type="button" onClick={handleGenerate} disabled={!isElectron || busy || refreshing || !models.length || !selected?.ready && selected?.ready !== undefined} className="rounded-xl bg-cyan-400 px-5 py-3 text-sm font-bold text-black transition hover:bg-cyan-300 disabled:cursor-not-allowed disabled:opacity-40">
                 {busy ? "Gerando..." : "Gerar localmente"}
               </button>
               {busy && <button type="button" onClick={handleCancel} className="rounded-xl border border-red-400/30 px-5 py-3 text-sm font-semibold text-red-200 hover:bg-red-400/10">Cancelar geração</button>}
@@ -309,7 +309,9 @@ export default function LocalGenerationStudio({ onGenerationStart, onGenerationE
                 {models.map((model) => {
                   const id = modelId(model);
                   const installed = model.installed === true || model.downloaded === true || model.isDownloaded === true;
-                  const canDownload = task.kind === "image" && typeof window !== "undefined" && !!window.localAI?.downloadModel && !installed;
+                  const isWanModel = model.provider === "wan2gp" || id.startsWith("wan2gp:");
+                  const ready = model.ready !== false;
+                  const canDownload = task.kind === "image" && !isWanModel && typeof window !== "undefined" && !!window.localAI?.downloadModel && !installed;
                   return (
                     <div key={id} className="flex items-center justify-between gap-3 rounded-lg border border-white/[0.07] bg-black/20 p-3">
                       <div className="min-w-0">
