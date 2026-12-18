@@ -1,0 +1,111 @@
+# AI Studio Ultimate — Technical Audit
+
+Date: 2026-12-17  
+Repository: `ajnsjsjsjs/Open-Generative-AI`  
+Audited branch: `main`  
+Base commit: `21cf0fe548d973301e20d76349a483e27de89314`  
+Working branch: `ai-studio-ultimate/audit`
+
+## Executive summary
+
+The repository already contains substantial, real image- and video-generation functionality. The project should be extended rather than rebuilt. The current cloud generation path is tightly coupled to MuAPI, while local generation is available in the Electron desktop application through two separate engines.
+
+This audit is a static source review. No build, generation, GPU benchmark, or automated test suite has been executed in this environment.
+
+## Verified architecture
+
+- **Web application:** Next.js App Router, with `components/StandaloneShell.js` mounting the React studio components exported by `packages/studio`.
+- **Desktop application:** Electron + Vite, with `src/main.js` mounting the vanilla-JavaScript studio components under `src/components`.
+- **Shared model/service code:** `packages/studio/src/models.js`, `packages/studio/src/muapi.js`, model capability/parameter helpers, and generation lifecycle utilities.
+- **Local desktop bridge:** Electron IPC exposed through `electron/preload.js` and consumed by `src/lib/localInferenceClient.js`.
+- **Submodules:** Vibe Workflow, Open Poe AI agents, and Open AI Design Agent are Git submodules.
+
+The repository is a fork of `Anil-matcha/Open-Generative-AI`. At the time of this audit, the fork's `main` and upstream `main` point to the same commit SHA. The audit branch was created from that commit; the original `main` branch has not been changed.
+
+## Existing image and video capabilities
+
+### Cloud generation
+
+`packages/studio/src/muapi.js` contains implemented submission and polling functions for text-to-image, image-to-image, text-to-video, image-to-video, video-to-video, and related media workflows. The browser application routes requests through its Next.js proxy; the service implementation uses the MuAPI API base URL.
+
+The model catalog contains these top-level entries in `packages/studio/src/models.js` (counted from the source arrays):
+
+| Catalog | Entries |
+|---|---:|
+| Text-to-image | 94 |
+| Image-to-image | 98 |
+| Text-to-video | 127 |
+| Image-to-video | 211 |
+| Video-to-video | 92 |
+| Audio | 28 |
+| Recast | 3 |
+| Motion control | 4 |
+
+These are catalog entries, not a guarantee that every endpoint is currently available, enabled for every API key, or free. Model names and provider labels in the catalog do not mean the application directly integrates each vendor's API: the current cloud request path is routed through MuAPI.
+
+### Local image generation
+
+The Electron app integrates `stable-diffusion.cpp` (`sd.cpp`) and includes a local catalog of image models. The local catalog has 13 entries in total, including the separate Wan2GP catalog; the sd.cpp models include SD 1.5, SDXL, and Z-Image variants.
+
+The Windows implementation detects NVIDIA hardware and can select CUDA binaries. It also checks for CUDA runtime DLLs and warns when a CUDA build may fall back to CPU. Model and engine files are stored under the application's user-data directory, not installed as system-wide drivers.
+
+### Local video and larger image generation
+
+The Electron app integrates Wan2GP in two modes:
+- Local folder: runs the user's Wan2GP Python environment and `wgp.py --process`.
+- Remote server: connects to a user-run Wan2GP MCP endpoint and transfers inputs/results.
+
+The current Wan2GP catalog has seven entries: two image models (Flux and Qwen Image) and five video workflows (including Wan 2.1 1.3B, Wan 2.2 T2V/I2V, Hunyuan Video, and LTX-2 Distilled).
+
+The repository describes Wan 2.1 1.3B as the lightest option at roughly 8 GB VRAM. Larger 14B and 22B models are significantly more demanding and must be benchmarked against the actual GPU, VRAM, RAM, and model settings.
+
+## Important architectural gaps
+
+1. **Two separate frontends:** Electron/Vite uses vanilla JS components in `src/components`; the web app uses React components in `packages/studio`. They do not share one UI implementation.
+2. **Local inference is desktop-only:** the vanilla Electron components use `localInferenceClient`; the React components in `packages/studio` call the MuAPI service and do not currently expose the same local-engine controls.
+3. **Cloud provider coupling:** generation functions in `packages/studio/src/muapi.js` are centered on MuAPI. A model's `provider` field is catalog metadata, not a pluggable transport adapter.
+4. **BYOK rather than a complete SaaS billing backend:** the existing experience expects the user to supply a MuAPI key. A commercial multi-user service would need authentication, secure server-side key/credential handling, billing/credits, quotas, rate limits, and usage accounting.
+5. **History persistence:** generation and upload history are primarily browser/local storage. A multi-device account library would require a persistent storage layer.
+6. **Verification gap:** the repository contains unit tests for polling, local inference helpers, Wan2GP, uploads, and other utilities, but they have not been run as part of this static audit.
+
+## Security and reliability items to review before production
+
+- Keep provider API keys out of client bundles and logs; prefer server-side secret storage for any new cloud providers.
+- Review the current proxy routes, request-size limits, timeouts, allowed upstream hosts, and error handling before adding more providers.
+- The current Content Security Policy permits `unsafe-inline` and `unsafe-eval`; assess whether these can be reduced without breaking the app.
+- Keep local model downloads inside the app-managed data directory, validate download sources/checksums where possible, and make cancellation/cleanup predictable.
+- Do not automatically modify BIOS, GPU drivers, Windows security settings, or system-wide Python installations.
+
+## Recommended implementation sequence
+
+### Phase 1 — Stabilize and establish a baseline
+- Initialize and verify all Git submodules.
+- Install dependencies and build both the web and desktop targets.
+- Run the existing automated tests.
+- Record current failures before changing code.
+
+### Phase 2 — Introduce a provider-neutral generation layer
+- Define a normalized task contract for image and video jobs.
+- Move provider-specific submission, polling, cancellation, cost estimation, and result normalization behind adapters.
+- Preserve MuAPI as the first working adapter so existing users are not broken.
+- Add other providers only after validating their official API contracts, pricing, authentication, and supported model parameters.
+
+### Phase 3 — Improve local generation
+- Preserve sd.cpp for local image generation.
+- Preserve Wan2GP for local/remote image and video generation.
+- Add preflight checks for VRAM/RAM, disk space, Python environment, model availability, and GPU backend.
+- Show estimated resource requirements and clear failure messages before starting a job.
+
+### Phase 4 — Unify the product experience
+- Define a canonical generation history and media library contract.
+- Align the desktop and web experiences while retaining Electron-only capabilities where necessary.
+- Make model capability metadata drive the controls instead of duplicating model-specific logic.
+
+### Phase 5 — Production hardening
+- Add durable job tracking, retries, cancellation, rate limits, usage accounting, and secure credential storage.
+- Add integration tests with mocked provider responses and separate opt-in real-provider smoke tests.
+- Build Windows installers and validate on the target Windows/GPU machine.
+
+## Immediate next engineering task
+
+Implement the provider-neutral generation service in a new module while keeping the current MuAPI path as the default adapter. Do not replace the existing generation components until the adapter contract passes unit tests for image generation, video generation, polling, failures, cancellation, and normalized outputs.
