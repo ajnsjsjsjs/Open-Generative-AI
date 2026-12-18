@@ -62,6 +62,7 @@ import {
 import en from "../messages/en/imageStudio.json";
 import zh from "../messages/zh/imageStudio.json";
 import { resolveCopy } from "../i18nUtils";
+import LocalGenerationStudio from "./LocalGenerationStudio.jsx";
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 
@@ -981,6 +982,7 @@ export default function ImageStudio({
   locale = "en",
 }) {
   const copy = resolveCopy(en, zh, locale);
+  const [generationMode, setGenerationMode] = useState("cloud");
   const LEGACY_PERSIST_KEY = "hg_image_studio_persistent";
   const PERSIST_KEY = scopedPersistKey(LEGACY_PERSIST_KEY, apiKey);
   useEffect(() => {
@@ -1474,9 +1476,44 @@ export default function ImageStudio({
         ? copy.promptBar.placeholderI2I
         : copy.promptBar.placeholderT2I;
 
+  if (generationMode === "local") {
+    return (
+      <div className="flex h-full w-full flex-col bg-app-bg p-4 md:p-6">
+        <div className="mb-4 flex items-center justify-between gap-3 border-b border-white/10 pb-3">
+          <div>
+            <p className="text-sm font-bold text-white">Image Studio</p>
+            <p className="text-xs text-white/45">Modo de geração</p>
+          </div>
+          <div className="flex rounded-xl border border-white/10 bg-white/[0.03] p-1">
+            <button type="button" onClick={() => setGenerationMode("cloud")} className="rounded-lg px-3 py-2 text-xs font-semibold text-white/60 hover:bg-white/5">Cloud</button>
+            <button type="button" aria-pressed="true" className="rounded-lg bg-cyan-400 px-3 py-2 text-xs font-bold text-black">Local</button>
+          </div>
+        </div>
+        <div className="min-h-0 flex-1">
+          <LocalGenerationStudio
+            onGenerationStart={onGenerationStart}
+            onGenerationEnd={onGenerationEnd}
+            onGenerationComplete={onGenerationComplete}
+            onGenerationError={onGenerationError}
+          />
+        </div>
+      </div>
+    );
+  }
+
   // ── Render ───────────────────────────────────────────────────────────────
   return (
     <div className="w-full h-full flex flex-col items-center justify-center bg-app-bg relative p-4 md:p-6 overflow-hidden">
+      <div className="mb-3 flex w-full max-w-7xl items-center justify-between gap-3 border-b border-white/10 pb-3">
+        <div>
+          <p className="text-xs font-bold text-white/75">Image Studio</p>
+          <p className="text-[11px] text-white/40">Escolha onde executar sua geração</p>
+        </div>
+        <div className="flex rounded-xl border border-white/10 bg-white/[0.03] p-1">
+          <button type="button" aria-pressed="true" className="rounded-lg bg-cyan-400 px-3 py-2 text-xs font-bold text-black">Cloud</button>
+          <button type="button" onClick={() => setGenerationMode("local")} className="rounded-lg px-3 py-2 text-xs font-semibold text-white/60 transition hover:bg-white/5">Local</button>
+        </div>
+      </div>
       
       {/* ── CENTRAL GALLERY AREA ── */}
       <div className="flex-1 w-full max-w-7xl mx-auto overflow-y-auto custom-scrollbar pb-40 lg:pb-32 px-2">
