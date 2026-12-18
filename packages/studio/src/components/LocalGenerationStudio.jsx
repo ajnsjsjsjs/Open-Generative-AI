@@ -308,7 +308,7 @@ export default function LocalGenerationStudio({ onGenerationStart, onGenerationE
                 {models.length === 0 && <p className="text-xs text-white/40">{refreshing ? "Carregando catálogo..." : "Nenhum modelo retornado pelo motor."}</p>}
                 {models.map((model) => {
                   const id = modelId(model);
-                  const installed = model.installed === true || model.downloaded === true || model.isDownloaded === true;
+                  const installed = model.state === "downloaded" || model.installed === true || model.downloaded === true || model.isDownloaded === true;
                   const isWanModel = model.provider === "wan2gp" || id.startsWith("wan2gp:");
                   const ready = model.ready !== false;
                   const canDownload = task.kind === "image" && !isWanModel && typeof window !== "undefined" && !!window.localAI?.downloadModel && !installed;
@@ -318,7 +318,7 @@ export default function LocalGenerationStudio({ onGenerationStart, onGenerationE
                         <p className="truncate text-xs font-semibold">{modelLabel(model)}</p>
                         <p className="mt-1 text-[10px] text-white/35">{installed ? "Instalado" : model.provider === "wan2gp" ? "Configurado via Wan2GP" : "Disponível no catálogo"}</p>
                       </div>
-                      {canDownload && <button type="button" onClick={() => handleDownload(model)} disabled={!!downloading} className="shrink-0 rounded-md border border-cyan-400/30 px-2.5 py-1.5 text-[10px] font-bold text-cyan-200 disabled:opacity-40">{downloading === id ? "Baixando..." : "Baixar"}</button>}
+                      {canDownload && !installed && <button type="button" onClick={() => handleDownload(model)} disabled={!!downloading} className="shrink-0 rounded-md border border-cyan-400/30 px-2.5 py-1.5 text-[10px] font-bold text-cyan-200 disabled:opacity-40">{downloading === id ? "Baixando..." : "Baixar"}</button>}
                     </div>
                   );
                 })}
