@@ -136,6 +136,12 @@ export default function LocalGenerationStudio({ onGenerationStart, onGenerationE
     () => models.find((item) => modelId(item) === selectedModel) || null,
     [models, selectedModel],
   );
+  const selectedIsWan = selected?.provider === "wan2gp" || modelId(selected).startsWith("wan2gp:");
+  const missingAuxiliary = Boolean(selected?.requiresAuxiliary) &&
+    ["llm", "vae"].some((key) => selected?.auxiliaryStatus?.[key] !== "downloaded");
+  const selectedReady = Boolean(selected) &&
+    (selectedIsWan ? selected.ready !== false : selected.state === "downloaded") &&
+    !missingAuxiliary;
 
   const handleImage = (file) => {
     if (!file) return;
@@ -160,6 +166,23 @@ export default function LocalGenerationStudio({ onGenerationStart, onGenerationE
       await refreshModels(task);
     } catch (err) {
       setError(err?.message || "Falha ao baixar o modelo.");
+    } finally {
+      setDownloading("");
+      setDownloadProgress(null);
+    }
+  };
+
+  const handleDownloadAuxiliary = async (key) => {
+    const id = key === "llm" ? "__llm__" : "__vae__";
+    if (!window.localAI?.downloadAuxiliary || downloading) return;
+    setDownloading(id);
+    setDownloadProgress({ id, phase: "starting", progress: 0 });
+    setError("");
+    try {
+      await window.localAI.downloadAuxiliary(key);
+      await refreshModels(task);
+    } catch (err) {
+      setError(err?.message || "Falha ao baixar o arquivo auxiliar.");
     } finally {
       setDownloading("");
       setDownloadProgress(null);
@@ -344,10 +367,15 @@ export default function LocalGenerationStudio({ onGenerationStart, onGenerationE
               </div>
             )}
 
+            {selected && !selectedReady && (
+              <p className="rounded-lg border border-amber-300/20 bg-amber-300/5 p-3 text-xs text-amber-100/80">
+                {missingAuxiliary ? "Baixe os arquivos auxiliares exigidos por este modelo antes de gerar." : selectedIsWan ? (selected.unavailableReason || "Este modelo não está disponível na configuração Wan2GP atual.") : "Baixe o modelo selecionado antes de iniciar a geração."}
+              </p>
+            )}
             {error && <div className="rounded-lg border border-red-400/20 bg-red-400/5 p-3 text-sm text-red-200" role="alert">{error}</div>}
 
             <div className="flex flex-wrap gap-3">
-              <button type="button" onClick={handleGenerate} disabled={!isElectron || busy || refreshing || !models.length || !selected?.ready && selected?.ready !== undefined} className="rounded-xl bg-cyan-400 px-5 py-3 text-sm font-bold text-black transition hover:bg-cyan-300 disabled:cursor-not-allowed disabled:opacity-40">
+              <button type="button" onClick={handleGenerate} disabled={!isElectron || busy || refreshing || !selectedReady} className="rounded-xl bg-cyan-400 px-5 py-3 text-sm font-bold text-black transition hover:bg-cyan-300 disabled:cursor-not-allowed disabled:opacity-40">
                 {busy ? "Gerando..." : "Gerar localmente"}
               </button>
               {busy && <button type="button" onClick={handleCancel} className="rounded-xl border border-red-400/30 px-5 py-3 text-sm font-semibold text-red-200 hover:bg-red-400/10">Cancelar geração</button>}
@@ -377,6 +405,26 @@ export default function LocalGenerationStudio({ onGenerationStart, onGenerationE
                         <p className="mt-1 text-[10px] text-white/35">{installed ? "Instalado" : isWanModel ? (ready ? "Disponível via Wan2GP" : "Indisponível nesta instalação") : model.state === "partial" ? "Download parcial" : "Disponível no catálogo"}</p>
                         {model.availabilityNote && <p className="mt-1 text-[10px] text-amber-200/80">{model.availabilityNote}</p>}
                         {model.unavailableReason && <p className="mt-1 text-[10px] text-red-200/80">{model.unavailableReason}</p>}
+                        {model.requiresAuxiliary && (
+                          <div className="mt-3 space-y-2 border-t border-white/[0.07] pt-2">
+                            {["llm", "vae"].map((key) => {
+                              const auxId = key === "llm" ? "__llm__" : "__vae__";
+                              const done = model.auxiliaryStatus?.[key] === "downloaded";
+                              const label = key === "llm" ? "Codificador de texto (LLM)" : "VAE";
+                              return (
+                                <div key={key} className="flex items-center justify-between gap-2">
+                                  <span className="text-[10px] text-white/45">{label}: {done ? "instalado" : "necessário"}</span>
+                                  {!done && (
+                                    <button type="button" onClick={() => handleDownloadAuxiliary(key)} disabled={!!downloading} className="rounded-md border border-cyan-400/30 px-2 py-1 text-[10px] font-bold text-cyan-200 disabled:opacity-40">
+                                      {downloading === auxId ? Math.round((downloadProgress?.progress || 0) * 100) + "%" : "Baixar"}
+                                    </button>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+
                         {downloading === id && downloadProgress && (
                           <div className="mt-2 h-1 overflow-hidden rounded bg-white/10">
                             <div className="h-full bg-cyan-400 transition-all" style={{ width: Math.max(1, Math.min(100, (downloadProgress.progress || 0) * 100)) + "%" }} />
