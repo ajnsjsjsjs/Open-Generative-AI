@@ -95,8 +95,10 @@ test('Electron local provider routes text-to-image to sd.cpp', async () => {
   const calls = [];
   const bridge = {
     isElectron: true,
+    async cancelGeneration() { return { ok: true }; },
+    onProgress() { return () => {}; },
     async generate(params) { calls.push(params); return { url: 'data:image/png;base64,abc', seed: 7 }; },
-    wan2gp: { async generate() { throw new Error('wrong engine'); }, async listModels() { return []; } },
+    wan2gp: { async cancelGeneration() { return { ok: true }; }, async uploadFile() { return { url: 'file:///input.png' }; }, async generate() { throw new Error('wrong engine'); }, async listModels() { return []; } },
   };
   const provider = createElectronLocalProvider(bridge);
   const result = await provider.generate({
@@ -112,8 +114,12 @@ test('Electron local provider routes text-to-video to Wan2GP', async () => {
   const calls = [];
   const bridge = {
     isElectron: true,
+    async cancelGeneration() { return { ok: true }; },
+    onProgress() { return () => {}; },
     async generate() { throw new Error('wrong engine'); },
     wan2gp: {
+      async cancelGeneration() { return { ok: true }; },
+      async uploadFile() { return { url: 'file:///input.png' }; },
       async generate(params) { calls.push(params); return { url: 'file:///local/render.mp4', seed: 12 }; },
       async listModels() { return []; },
     },
@@ -136,4 +142,36 @@ test('local provider registration is a no-op outside Electron', () => {
 
 test('local provider rejects a missing Electron bridge', () => {
   assert.throws(() => createElectronLocalProvider(null), /Electron desktop app/);
+});
+
+test('local provider forwards progress and routes cancellation to the active engine', async () => {
+  let progressHandler;
+  let cancelled = false;
+  const bridge = {
+    isElectron: true,
+    onProgress(callback) { progressHandler = callback; return () => { progressHandler = null; }; },
+    async cancelGeneration() { cancelled = true; return { ok: true }; },
+    async generate() {
+      progressHandler?.({ status: 'generating', progress: 0.5 });
+      return { url: 'data:image/png;base64,abc' };
+    },
+    wan2gp: {
+      async generate() { throw new Error('wrong engine'); },
+      async cancelGeneration() { return { ok: true }; },
+      async uploadFile() { return { url: 'file:///input.png' }; },
+      async listModels() { return []; },
+    },
+  };
+  const provider = createElectronLocalProvider(bridge);
+  const events = [];
+  const result = await provider.generate({
+    taskType: 'text_to_image',
+    params: { model: 'dreamshaper-8', prompt: 'test' },
+    onProgress: (event) => events.push(event),
+  });
+  assert.equal(result.assets[0].type, 'image');
+  assert.ok(events.some((event) => event.progress === 0.5));
+  assert.equal(progressHandler, null);
+  await provider.cancel();
+  assert.equal(cancelled, false);
 });
