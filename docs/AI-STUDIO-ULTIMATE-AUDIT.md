@@ -108,7 +108,7 @@ The repository describes Wan 2.1 1.3B as the lightest option at roughly 8 GB VRA
 
 ## Immediate next engineering task
 
-Implement the provider-neutral generation service in a new module while keeping the current MuAPI path as the default adapter. Do not replace the existing generation components until the adapter contract passes unit tests for image generation, video generation, polling, failures, cancellation, and normalized outputs.
+Continue the provider-neutral generation service by validating the current adapter contract, then add environment-specific local adapters. Keep Electron IPC isolated from the web build, and do not expose local generation in the UI until model selection, input transfer, progress, and cancellation are wired end to end.
 
 
 ## Implementation progress on `ai-studio-ultimate/audit`
@@ -123,3 +123,11 @@ The first provider-abstraction slice has now been implemented on the audit branc
 - Added `tests/generationProviders.test.mjs` covering default registration, invalid task/provider rejection, provider registration lifecycle, capability validation, and result normalization.
 
 **Not yet verified:** these changes have not been built or executed in a local checkout. The automated tests have been authored but not run. No second cloud provider or local inference adapter is connected yet. The current UI still uses MuAPI; the new registry is the seam that enables subsequent provider adapters without replacing the existing payload logic.
+
+
+### Follow-up correction
+
+- Corrected normalized asset classification so video tasks are represented as video even when the returned URL has no file extension; also detect common video extensions with query strings.
+- Expanded output extraction to include `output_data` forms and added regression coverage for extensionless video outputs and `.mp4` URLs with query parameters.
+- GitHub Actions currently reports no workflow runs for this branch, so there is no remote CI result to claim. Tests remain authored but unexecuted in a checked-out runtime.
+- Inspection confirmed that Electron exposes `window.localAI` through the preload bridge, while Wan2GP generation is accessed through `window.localAI.wan2gp`. The existing React Studio components do not yet call these bridges; local generation must be integrated deliberately rather than pretending it is already available in the web UI.
