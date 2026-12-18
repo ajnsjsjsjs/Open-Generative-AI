@@ -182,3 +182,20 @@ The first provider-abstraction slice has now been implemented on the audit branc
 **Important remaining gaps:** the Cloud/Local selector is still a dedicated Local Generation Hub tab rather than an in-place toggle in the existing Image Studio and Video Studio. Wan2GP image weights are managed by Wan2GP itself and may download on first run; this app does not provide a separate Wan2GP weight-download queue. The current media history remains browser storage and is not a durable app-managed asset library. No hardware telemetry or VRAM estimate is shown because the current preload contract does not expose trustworthy GPU telemetry. No new cloud provider is claimed as integrated without a verified API contract.
 
 **Verification status remains unchanged:** the branch source has been reviewed through GitHub, but there is no local repository checkout in this execution environment. The Node test suite, Studio build, Electron packaging, and real GPU inference have not been run. The new adapter test is added but unexecuted. Do not merge or treat this branch as production-ready until CI/build/runtime verification is completed on a checkout.
+### Desktop integration and automated verification — 2026-12-18
+
+The following items supersede earlier progress notes above where those notes describe the Cloud/Local selector, Wan2GP image generation, or verification as not yet implemented:
+
+- Added an in-place Cloud/Local selector to both React Image Studio and Video Studio. Local mode is enabled only when the Electron preload bridge is present; web users remain on Cloud.
+- Added local image model routing for both sd.cpp and the existing Wan2GP FLUX.1 Dev and Qwen Image entries.
+- Added real engine preflight status using the existing preload APIs: sd.cpp binary readiness and Wan2GP quick configuration check.
+- Added download progress display using the existing local model download event. Progress values are normalized from the bridge's 0–1 range.
+- Added auxiliary file download controls for Z-Image models (text encoder and VAE), and generation is blocked until the main model and required auxiliary files are installed.
+- Added a readiness gate so sd.cpp models cannot be launched before their weights are downloaded, and unavailable Wan2GP models cannot be launched.
+- Added CI concurrency so newer pushes to this branch supersede older runs.
+
+**Automated verification:** GitHub Actions run [#50197713301](https://github.com/ajnsjsjsjs/Open-Generative-AI/actions/runs/50197713301) completed successfully on commit `747e135b68ba3f1b56a7ab0386445a10111b9712`. `npm ci` succeeded, all 124 Node tests passed, and `npm run build:studio` compiled 72 files with Babel. This validates the repository tests and Studio package build on the GitHub runner.
+
+**Still not verified / not complete:** no Windows Electron installer build, no execution on the user's Windows machine, no real RTX GPU generation smoke test, and no performance/VRAM benchmark have been performed. The current media history is still localStorage rather than a durable app-managed media library. No hardware telemetry is exposed because the existing preload contract does not provide reliable GPU/VRAM readings. No additional direct cloud provider or multi-scene creative workflow is claimed. These remain follow-up work; passing CI does not prove end-to-end GPU generation.
+
+**Branch safety:** all changes remain on `ai-studio-ultimate/audit`. The `main` branch was not modified and no pull request or merge was created.
