@@ -18,7 +18,6 @@ function modelLabel(model) {
 }
 
 export default function LocalGenerationStudio({ onGenerationStart, onGenerationEnd, onGenerationComplete, onGenerationError }) {
-  const [available, setAvailable] = useState(false);
   const [taskId, setTaskId] = useState("image");
   const [models, setModels] = useState([]);
   const [selectedModel, setSelectedModel] = useState("");
@@ -41,7 +40,6 @@ export default function LocalGenerationStudio({ onGenerationStart, onGenerationE
 
   const refreshModels = useCallback(async (currentTask = task) => {
     if (!isElectron) {
-      setAvailable(false);
       setModels([]);
       return;
     }
@@ -58,7 +56,6 @@ export default function LocalGenerationStudio({ onGenerationStart, onGenerationE
         ? rawList
         : rawList.filter((item) => item?.type === "video" && (currentTask.id !== "i2v" || item?.needsImage === true) && (currentTask.id !== "video" || item?.needsImage !== true));
       setModels(safeList);
-      setAvailable(true);
       setSelectedModel((previous) => safeList.some((item) => modelId(item) === previous)
         ? previous
         : modelId(safeList[0]));
