@@ -3,7 +3,7 @@
  * Uses only the narrow contextBridge API; no Node or Electron imports.
  */
 const LOCAL_TASKS = Object.freeze({
-  text_to_image: 'sd',
+  text_to_image: 'auto',
   text_to_video: 'wan2gp',
   image_to_video: 'wan2gp',
 });
@@ -63,13 +63,14 @@ export function createElectronLocalProvider(bridge) {
       return { ok: true, idle: true };
     },
     async generate({ taskType, params = {}, onProgress }) {
-      const engine = LOCAL_TASKS[taskType];
-      if (!engine) throw new Error(`Unsupported local task type: ${taskType}`);
+      const configuredEngine = LOCAL_TASKS[taskType];
+      if (!configuredEngine) throw new Error(`Unsupported local task type: ${taskType}`);
       if (activeTask) throw new Error('A local generation is already running.');
       const model = params.localModelId || params.model;
       if (typeof model !== 'string' || !model.trim()) {
         throw new Error('Choose a local model before generating.');
       }
+      const engine = taskType === 'text_to_image' && model.startsWith('wan2gp:') ? 'wan2gp' : configuredEngine === 'auto' ? 'sd' : configuredEngine;
       const progressListener = (event) => {
         onProgress?.({
           ...event,
@@ -113,7 +114,7 @@ export function createElectronLocalProvider(bridge) {
           provider: 'electron-local',
           taskType,
           requestId: null,
-          assets: [{ url: result.url, type: engine === 'sd' ? 'image' : (result.mediaType || 'video') }],
+          assets: [{ url: result.url, type: engine === 'sd' ? 'image' : (result.mediaType || (taskType === 'text_to_image' ? 'image' : 'video')) }],
           raw: result,
         };
       } finally {
