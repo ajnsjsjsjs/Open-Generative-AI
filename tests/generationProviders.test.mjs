@@ -110,6 +110,30 @@ test('Electron local provider routes text-to-image to sd.cpp', async () => {
   assert.equal(result.assets[0].type, 'image');
 });
 
+test('Electron local provider routes Wan2GP image models to Wan2GP and reports image media', async () => {
+  const calls = [];
+  const bridge = {
+    isElectron: true,
+    async cancelGeneration() { return { ok: true }; },
+    onProgress() { return () => {}; },
+    async generate() { throw new Error('wrong engine'); },
+    wan2gp: {
+      async cancelGeneration() { return { ok: true }; },
+      async uploadFile() { return { url: 'file:///input.png' }; },
+      async generate(params) { calls.push(params); return { url: 'file:///local/image.png', mediaType: 'image' }; },
+      async listModels() { return []; },
+    },
+  };
+  const provider = createElectronLocalProvider(bridge);
+  const result = await provider.generate({
+    taskType: 'text_to_image',
+    params: { localModelId: 'wan2gp:flux-dev', prompt: 'a detailed product photograph' },
+  });
+  assert.equal(calls[0].model, 'wan2gp:flux-dev');
+  assert.equal(calls[0].prompt, 'a detailed product photograph');
+  assert.equal(result.assets[0].type, 'image');
+});
+
 test('Electron local provider routes text-to-video to Wan2GP', async () => {
   const calls = [];
   const bridge = {
