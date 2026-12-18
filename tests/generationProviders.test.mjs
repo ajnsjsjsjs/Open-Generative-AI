@@ -4,6 +4,7 @@ import {
   generateWithProvider,
   getGenerationProviders,
   registerGenerationProvider,
+  normalizeAssets,
 } from '../packages/studio/src/generationProviders.js';
 
 test('the existing MuAPI adapter is registered by default', () => {
@@ -76,4 +77,15 @@ test('rejects unsupported provider capabilities', async () => {
   } finally {
     unregister();
   }
+});
+
+test('normalizes video task outputs and video URL extensions', () => {
+  assert.deepEqual(
+    normalizeAssets({ url: 'https://cdn.example/render' }, 'text_to_video'),
+    [{ url: 'https://cdn.example/render', type: 'video' }],
+  );
+  assert.deepEqual(
+    normalizeAssets({ outputs: ['https://cdn.example/clip.mp4?token=abc'] }, 'text_to_image'),
+    [{ url: 'https://cdn.example/clip.mp4?token=abc', type: 'video' }],
+  );
 });
