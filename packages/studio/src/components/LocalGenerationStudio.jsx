@@ -30,6 +30,9 @@ export default function LocalGenerationStudio({ onGenerationStart, onGenerationE
   const [imagePreview, setImagePreview] = useState("");
   const [busy, setBusy] = useState(false);
   const [downloading, setDownloading] = useState("");
+  const [downloadProgress, setDownloadProgress] = useState(null);
+  const [binaryStatus, setBinaryStatus] = useState(null);
+  const [wanStatus, setWanStatus] = useState(null);
   const [progress, setProgress] = useState(null);
   const [result, setResult] = useState(null);
   const [history, setHistory] = useState(() => {
@@ -46,6 +49,40 @@ export default function LocalGenerationStudio({ onGenerationStart, onGenerationE
 
   const task = TASKS.find((item) => item.id === taskId) || TASKS[0];
   const isElectron = typeof window !== "undefined" && window.localAI?.isElectron === true;
+
+  useEffect(() => {
+    if (!isElectron || typeof window.localAI?.onDownloadProgress !== "function") return undefined;
+    const unsubscribe = window.localAI.onDownloadProgress((event) => {
+      if (!event || (downloading && event.id !== downloading)) return;
+      setDownloadProgress(event);
+    });
+    return () => unsubscribe?.();
+  }, [isElectron, downloading]);
+
+  useEffect(() => {
+    if (!isElectron) return undefined;
+    let cancelled = false;
+    const checkEngines = async () => {
+      try {
+        const [binary, config] = await Promise.all([
+          window.localAI.getBinaryStatus?.(),
+          window.localAI.wan2gp.getConfig?.(),
+        ]);
+        if (cancelled) return;
+        setBinaryStatus(binary || null);
+        if (config) {
+          const status = await window.localAI.wan2gp.check?.({ quick: true });
+          if (!cancelled) setWanStatus(status || { ok: false, error: "Status do Wan2GP indisponível." });
+        } else if (!cancelled) {
+          setWanStatus({ ok: false, error: "Configure a instalação ou o servidor Wan2GP." });
+        }
+      } catch (err) {
+        if (!cancelled) setWanStatus({ ok: false, error: err?.message || "Não foi possível verificar o motor Wan2GP." });
+      }
+    };
+    void checkEngines();
+    return () => { cancelled = true; };
+  }, [isElectron]);
 
   const refreshModels = useCallback(async (currentTask = task) => {
     if (!isElectron) {
@@ -116,6 +153,7 @@ export default function LocalGenerationStudio({ onGenerationStart, onGenerationE
     const id = modelId(model);
     if (!id || !window.localAI?.downloadModel) return;
     setDownloading(id);
+    setDownloadProgress({ id, phase: "starting", progress: 0 });
     setError("");
     try {
       await window.localAI.downloadModel(id);
@@ -124,6 +162,7 @@ export default function LocalGenerationStudio({ onGenerationStart, onGenerationE
       setError(err?.message || "Falha ao baixar o modelo.");
     } finally {
       setDownloading("");
+      setDownloadProgress(null);
     }
   };
 
@@ -209,6 +248,24 @@ export default function LocalGenerationStudio({ onGenerationStart, onGenerationE
         {!isElectron && (
           <div className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-4 text-sm text-amber-100/80">
             Este painel funciona no aplicativo desktop Electron. No navegador, continue usando os estúdios cloud existentes.
+          </div>
+        )}
+
+
+        {isElectron && (
+          <div className="mb-4 grid w-full max-w-7xl gap-3 sm:grid-cols-2">
+            <div className="rounded-xl border border-white/10 bg-white/[0.025] p-3 text-xs">
+              <p className="font-semibold text-white/75">Motor sd.cpp</p>
+              <p className={binaryStatus?.ready ? "mt-1 text-emerald-300" : "mt-1 text-amber-200"}>
+                {binaryStatus?.ready ? "Binário pronto" : binaryStatus?.exists ? "Binário instalado, mas não validado" : "Binário não instalado"}
+              </p>
+            </div>
+            <div className="rounded-xl border border-white/10 bg-white/[0.025] p-3 text-xs">
+              <p className="font-semibold text-white/75">Motor Wan2GP</p>
+              <p className={wanStatus?.ok ? "mt-1 text-emerald-300" : "mt-1 text-amber-200"}>
+                {wanStatus?.ok ? "Conectado (" + (wanStatus.mode || "pronto") + ")" : wanStatus?.error || "Verificando configuração…"}
+              </p>
+            </div>
           </div>
         )}
 
@@ -316,9 +373,17 @@ export default function LocalGenerationStudio({ onGenerationStart, onGenerationE
                     <div key={id} className="flex items-center justify-between gap-3 rounded-lg border border-white/[0.07] bg-black/20 p-3">
                       <div className="min-w-0">
                         <p className="truncate text-xs font-semibold">{modelLabel(model)}</p>
-                        <p className="mt-1 text-[10px] text-white/35">{installed ? "Instalado" : model.provider === "wan2gp" ? "Configurado via Wan2GP" : "Disponível no catálogo"}</p>
+                        
+                        <p className="mt-1 text-[10px] text-white/35">{installed ? "Instalado" : isWanModel ? (ready ? "Disponível via Wan2GP" : "Indisponível nesta instalação") : model.state === "partial" ? "Download parcial" : "Disponível no catálogo"}</p>
+                        {model.availabilityNote && <p className="mt-1 text-[10px] text-amber-200/80">{model.availabilityNote}</p>}
+                        {model.unavailableReason && <p className="mt-1 text-[10px] text-red-200/80">{model.unavailableReason}</p>}
+                        {downloading === id && downloadProgress && (
+                          <div className="mt-2 h-1 overflow-hidden rounded bg-white/10">
+                            <div className="h-full bg-cyan-400 transition-all" style={{ width: Math.max(1, Math.min(100, downloadProgress.progress || 0)) + "%" }} />
+                          </div>
+                        )}
                       </div>
-                      {canDownload && !installed && <button type="button" onClick={() => handleDownload(model)} disabled={!!downloading} className="shrink-0 rounded-md border border-cyan-400/30 px-2.5 py-1.5 text-[10px] font-bold text-cyan-200 disabled:opacity-40">{downloading === id ? "Baixando..." : "Baixar"}</button>}
+                      {canDownload && !installed && <button type="button" onClick={() => handleDownload(model)} disabled={!!downloading} className="shrink-0 rounded-md border border-cyan-400/30 px-2.5 py-1.5 text-[10px] font-bold text-cyan-200 disabled:opacity-40">{downloading === id ? Math.round(downloadProgress?.progress || 0) + "%" : "Baixar"}</button>}
                     </div>
                   );
                 })}
