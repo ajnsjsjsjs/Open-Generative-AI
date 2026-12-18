@@ -143,3 +143,15 @@ The first provider-abstraction slice has now been implemented on the audit branc
 - Exported the adapter from the Studio package and added unit coverage using mocked preload bridges for sd.cpp, Wan2GP, non-Electron registration, and missing bridge behavior.
 
 **Scope limitation:** the adapter is now available in the Electron provider registry, but the visible Studio model picker and generation controls have not yet been extended to select local models. Existing cloud Studio controls continue using MuAPI until that UI work is completed. The adapter tests have not been executed in a local checkout; GitHub Actions has no configured workflow run for this branch. No claim of end-to-end local generation is made yet.
+
+
+### Final handoff status — local adapter foundation
+
+- Added progress event forwarding from the existing Electron `localAI.onProgress` bridge and an engine-aware cancellation method on the local provider.
+- Added a provider-registry cancellation entry point (`cancelGeneration(providerId)`) so a future UI control can cancel the active local engine without importing Electron APIs.
+- Tightened the Electron bridge contract and image input validation; the Wan2GP upload path transfers image bytes through the existing preload IPC.
+- Added mocked unit coverage for local provider routing and progress event forwarding.
+
+**Not complete / not production-ready:** the existing Image Studio and Video Studio still call MuAPI directly and do not yet expose a Local/Cloud selector, local model picker/download manager, or a cancel button wired to the new cancellation API. Therefore the new local adapter is registered in Electron but cannot yet be selected through the existing Studio screens. The web app remains cloud-based. The user-facing desktop flow, real GPU inference, model download state, Windows packaging, and end-to-end image/video results still require integration and validation.
+
+**Verification status:** source files and commits were retrieved from the target branch for inspection. No repository checkout or executable build/test environment was available in this session, and no CI workflow run exists for this branch. Unit tests are present but unexecuted. Do not describe the project as finished or claim local generation has been proven until those checks pass.
